@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Flash DZ Bouira" />
+  <meta name="theme-color" content="#090d16" />
+  <title>Flash DZ Uber Bouira | توصيل الطعام في البويرة</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Cairo', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #f8fafc;
+      background-color: #090d16;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(249, 115, 22, 0.18), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.14), transparent 38%),
+        linear-gradient(180deg, #090d16 0%, #0f172a 100%);
+      padding-top: var(--safe-top);
+      padding-bottom: calc(84px + var(--safe-bottom));
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .glass-card:active {
+      transform: scale(0.985);
+    }
+
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+
+    #gps-map, #tracking-map {
+      height: 220px;
+      width: 100%;
+      border-radius: 16px;
+      z-index: 1;
+      background: #1e293b;
+    }
+
+    .bottom-nav {
+      padding-bottom: calc(10px + var(--safe-bottom));
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 glass border-b border-white/10">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-xl shadow-md">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-black tracking-tight text-white">Flash DZ <span class="text-orange-400">Uber Bouira</span></h1>
+          <p class="text-[11px] text-slate-300 flex items-center gap-1">
+            <span>📍 البويرة</span>
+            <span class="text-emerald-400 font-bold">• توصيل سريع وخفيف</span>
+          </p>
+        </div>
+      </div>
+
+      <button type="button" onclick="openCartModal()" class="relative bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold px-3.5 py-2 rounded-2xl shadow-md flex items-center gap-2 transition">
+        <span class="text-sm">🛒 السلة</span>
+        <span id="cart-count-badge" class="bg-slate-950 text-orange-400 text-xs font-black px-2 py-0.5 rounded-full">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Feedback -->
+  <div id="cart-toast" class="fixed top-20 inset-x-0 z-50 pointer-events-none flex justify-center px-4 hidden">
+    <div class="bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow-xl border border-emerald-200/40">
+      ✅ تمت الإضافة إلى السلة
+    </div>
+  </div>
+
+  <!-- Promo Banner -->
+  <div class="max-w-5xl mx-auto px-4 mt-3.5">
+    <div class="glass rounded-2xl p-3 border border-orange-500/30 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-lg">🔥</span>
+        <p class="text-xs sm:text-sm font-bold text-slate-100">
+          عرض البويرة: خصم <span id="promo-discount-label" class="text-orange-400 font-black">9%</span> على التوصيل!
+          <span class="text-emerald-400 font-extrabold" id="promo-fee-label">(227.5 دج بدلاً من 250 دج)</span>
+        </p>
+      </div>
+      <span class="text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-bold">
+        GPS + Telegram
+      </span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 mt-4">
+
+    <!-- VIEW 1: STOREFRONT -->
+    <section id="view-storefront" class="space-y-5">
+      <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button type="button" onclick="filterCategory('all')" data-cat="all" class="cat-btn bg-orange-500 text-white font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">الكل</button>
+        <button type="button" onclick="filterCategory('crepes')" data-cat="crepes" class="cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">🥞 كريب & وافل & بان كيك</button>
+        <button type="button" onclick="filterCategory('milkshakes')" data-cat="milkshakes" class="cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">🥤 ميلك شيك & دبي</button>
+        <button type="button" onclick="filterCategory('desserts')" data-cat="desserts" class="cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">🍰 تحليات</button>
+        <button type="button" onclick="filterCategory('drinks')" data-cat="drinks" class="cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">🍹 عصائر & موهيتو & قهوة</button>
+        <button type="button" onclick="filterCategory('burger')" data-cat="burger" class="cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">🍔 برغر & تاكوس</button>
+        <button type="button" onclick="filterCategory('pizza')" data-cat="pizza" class="cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">🍕 بيتزا</button>
+        <button type="button" onclick="filterCategory('grill')" data-cat="grill" class="cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap">🥩 مشويات</button>
+      </div>
+
+      <div>
+        <h2 class="text-base sm:text-lg font-extrabold text-white mb-2.5">🍽️ مطاعم وكافيهات البويرة</h2>
+        <div id="restaurants-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div id="menu-section" class="glass rounded-3xl p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="selected-restaurant-title" class="text-base sm:text-lg font-black text-orange-400">جميع الوجبات والتحليات</h3>
+            <p id="selected-restaurant-sub" class="text-xs text-slate-300">ابحث أو اختر الصنف وأضفه للسلة</p>
+          </div>
+          <button type="button" onclick="resetRestaurantFilter()" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl font-bold text-slate-200">
+            عرض الكل
+          </button>
+        </div>
+
+        <input id="menu-search-input" type="search" oninput="onSearchMenu(this.value)" placeholder="🔍 ابحث عن كريب، ميلك شيك، موهيتو، برغر، بيتزا..." class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-400" />
+
+        <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIVE TRACKING -->
+    <section id="view-tracking" class="hidden space-y-4">
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-black text-white">🛰️ التتبع المباشر للطلبية</h2>
+            <p class="text-xs text-slate-300">مسار التوصيل في البويرة</p>
+          </div>
+          <span id="tracking-order-id" class="text-xs font-black bg-orange-500/20 text-orange-300 border border-orange-500/40 px-3 py-1 rounded-xl">
+            لا يوجد طلب نشط
+          </span>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-300">حالة الطلبية:</span>
+            <span id="tracking-status-badge" class="font-black text-xs px-3 py-1 rounded-full bg-amber-500/20 text-amber-300">في انتظار طلب جديد</span>
+          </div>
+          <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+            <div id="tracking-progress-bar" class="bg-gradient-to-l from-orange-500 to-emerald-400 h-full transition-all duration-300" style="width: 15%"></div>
+          </div>
+          <div id="tracking-details" class="text-xs text-slate-300 leading-relaxed">
+            أكّد طلبك من القائمة لتفعيل الخريطة المباشرة.
+          </div>
+        </div>
+
+        <div id="tracking-map"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ADMIN COMMAND CENTER -->
+    <section id="view-admin" class="hidden space-y-4">
+      <div class="glass rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+          <div>
+            <h2 class="text-lg font-black text-white">🛡️ لوحة الإدارة — Flash DZ</h2>
+            <p class="text-xs text-slate-300">إدارة الطلبيات وربط تيليغرام</p>
+          </div>
+          <button type="button" onclick="simulateIncomingOrder()" class="text-xs bg-emerald-500 text-slate-950 font-black px-3 py-1.5 rounded-xl">
+            + طلب تجريبي
+          </button>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto no-scrollbar">
+          <button type="button" onclick="switchAdminTab('orders')" id="tab-btn-orders" class="bg-orange-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl">📦 الطلبيات</button>
+          <button type="button" onclick="switchAdminTab('telegram')" id="tab-btn-telegram" class="glass-card text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl">✈️ تيليغرام & التوصيل</button>
+          <button type="button" onclick="switchAdminTab('menu')" id="tab-btn-menu" class="glass-card text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl">🍔 الأسعار</button>
+        </div>
+
+        <div id="admin-tab-orders" class="space-y-2.5">
+          <div id="admin-orders-list" class="space-y-2.5"></div>
+        </div>
+
+        <div id="admin-tab-telegram" class="hidden space-y-3">
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <h3 class="font-black text-orange-400 text-sm">✈️ ربط إشعارات تيليغرام (@FlashDZBouira_bot)</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              1. افتح البوت <a href="https://t.me/FlashDZBouira_bot" target="_blank" class="text-orange-400 underline font-bold">@FlashDZBouira_bot</a> واضغط <b>Start</b>.<br/>
+              2. اضغط على <b>اكتشاف تلقائي</b> ثم <b>حفظ الإعدادات</b>.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Bot Token</label>
+                <input id="admin-bot-token" type="text" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">Telegram Chat ID</label>
+                <div class="flex gap-2">
+                  <input id="admin-chat-id" type="text" placeholder="مثال: 123456789" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+                  <button type="button" onclick="autoDetectTelegramChatId()" class="bg-sky-500 text-slate-950 font-black text-xs px-3 py-2 rounded-xl whitespace-nowrap">
+                    اكتشاف تلقائي
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">التوصيل الأساسي (دج)</label>
+                <input id="admin-base-fee" type="number" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-300 mb-1">الخصم (%)</label>
+                <input id="admin-discount-pct" type="number" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-xs text-white" />
+              </div>
+            </div>
+
+            <div id="telegram-status-msg" class="text-xs font-bold text-emerald-400 hidden"></div>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="saveDeliverySettings()" class="bg-orange-500 text-white font-bold text-xs px-4 py-2 rounded-xl">💾 حفظ</button>
+              <button type="button" onclick="sendTestTelegramMessage()" class="bg-emerald-500 text-slate-950 font-black text-xs px-4 py-2 rounded-xl">🚀 اختبار تيليغرام</button>
+              <button type="button" onclick="downloadStandaloneIndexHtml()" class="bg-white/10 text-white font-bold text-xs px-4 py-2 rounded-xl">📥 تحميل index.html</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="admin-tab-menu" class="hidden space-y-2">
+          <div id="admin-menu-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Checkout / Cart Modal -->
+  <div id="cart-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="glass w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 max-h-[92vh] overflow-y-auto space-y-3.5 border border-white/15">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+        <h3 class="text-base font-black text-white">🛒 سلة الطلبية & التوصيل</h3>
+        <button type="button" onclick="closeCartModal()" class="w-8 h-8 rounded-full bg-white/10 text-white font-bold">✕</button>
+      </div>
+
+      <div id="cart-items-container" class="space-y-2"></div>
+
+      <div class="space-y-2.5 pt-2 border-t border-white/10">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="cust-name" type="text" placeholder="الاسم الكامل" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-sm text-white" />
+          <input id="cust-phone" type="tel" placeholder="رقم الهاتف (05 / 06 / 07...)" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-sm text-white" />
+        </div>
+
+        <select id="cust-neighborhood" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-sm text-white">
+          <option value="وسط مدينة البويرة">وسط مدينة البويرة (Centre-Ville)</option>
+          <option value="حي 1100 مسكن">حي 1100 مسكن</option>
+          <option value="حي 140 مسكن / إيكوتيك">حي 140 مسكن / إيكوتيك</option>
+          <option value="القطب الجامعي آكلي محند أولحاج">القطب الجامعي آكلي محند أولحاج</option>
+          <option value="حي ذراع البرج">حي ذراع البرج</option>
+          <option value="حي الحديقة / لاركاد">حي الحديقة / لاركاد</option>
+          <option value="راس البويرة">راس البويرة</option>
+        </select>
+
+        <input id="cust-address" type="text" placeholder="تفاصيل العنوان (عمارة، طابق، معلم قريب...)" class="w-full bg-slate-900/90 border border-white/15 rounded-xl px-3 py-2 text-sm text-white" />
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">📍 موقعك عبر GPS:</span>
+            <button type="button" onclick="locateCustomerGPS()" class="bg-sky-500 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl">
+              تحديد موقعي الآن
+            </button>
+          </div>
+          <p id="gps-coords-text" class="text-[11px] text-emerald-400 font-bold">الإحداثيات: وسط البويرة (36.3749, 3.9020)</p>
+          <div id="gps-map"></div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3 space-y-1 text-xs sm:text-sm">
+        <div class="flex justify-between text-slate-300">
+          <span>مجموع الطلبات:</span>
+          <span id="summary-subtotal" class="font-bold text-white">0 دج</span>
+        </div>
+        <div class="flex justify-between text-slate-300">
+          <span>التوصيل (<span id="summary-discount-tag">خصم 9%</span>):</span>
+          <span>
+            <del id="summary-old-fee" class="text-xs text-slate-400 ml-1">250 دج</del>
+            <strong id="summary-delivery-fee" class="text-emerald-400">227.5 دج</strong>
+          </span>
+        </div>
+        <div class="flex justify-between text-base font-black text-orange-400 border-t border-white/10 pt-1.5">
+          <span>المجموع الكلي:</span>
+          <span id="summary-total">227.5 دج</span>
+        </div>
+      </div>
+
+      <button type="button" id="confirm-order-btn" onclick="submitOrder()" class="w-full bg-gradient-to-l from-orange-500 to-amber-500 text-slate-950 font-black py-3 rounded-2xl text-sm sm:text-base shadow-lg">
+        ✅ تأكيد الطلب وإرساله فوراً
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 glass border-t border-white/10 bottom-nav">
+    <div class="max-w-5xl mx-auto px-4 pt-2 flex items-center justify-around">
+      <button type="button" onclick="switchView('storefront')" id="bnav-storefront" class="flex flex-col items-center gap-0.5 text-orange-400 font-black text-xs">
+        <span class="text-lg">🏠</span>
+        <span>المطاعم</span>
+      </button>
+      <button type="button" onclick="switchView('tracking')" id="bnav-tracking" class="flex flex-col items-center gap-0.5 text-slate-400 font-bold text-xs">
+        <span class="text-lg">🛰️</span>
+        <span>تتبع الطلب</span>
+      </button>
+      <button type="button" onclick="switchView('admin')" id="bnav-admin" class="relative flex flex-col items-center gap-0.5 text-slate-400 font-bold text-xs">
+        <span class="text-lg">⚙️</span>
+        <span>الإدارة</span>
+        <span id="admin-orders-badge" class="hidden absolute -top-1 -left-2 bg-orange-500 text-white text-[10px] font-black px-1.5 rounded-full">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const DEFAULT_TELEGRAM_BOT_TOKEN = "9230251134:AAHxkRpdY6r5RUfm4OdCprnt5WIrgfzU2iE";
+    const DEFAULT_TELEGRAM_CHAT_ID = "";
+
+    const restaurants = [
+      { id: "crispy", name: "Crispy by Fethi", tag: "كريب • وافل • ميلك شيك", rating: "4.9", time: "20-30 د", emoji: "🥞", desc: "كريب، بابل وافل، بان كيك، ميلك شيك دبي وتحليات" },
+      { id: "bennys", name: "Benny's", tag: "برغر & تاكوس", rating: "4.9", time: "20-30 د", emoji: "🍔", desc: "أشهر برغر وطاكوس عصري في قلب البويرة" },
+      { id: "apollo", name: "Apollo Mondo", tag: "بيتزا & إيطالي", rating: "4.8", time: "25-40 د", emoji: "🍕", desc: "بيتزا نابوليتانا وأطباق إيطالية فاخرة" },
+      { id: "balcon", name: "Le Balcon", tag: "مشويات & أطباق", rating: "4.9", time: "30-45 د", emoji: "🥩", desc: "مشويات على الجمر وأطباق تقليدية وعصرية" }
+    ];
+
+    const defaultMenuItems = [
+      { id: 101, restaurantId: "crispy", name: "Milkshake Banane", category: "milkshakes", price: 400, desc: "Nos Milkshakes" },
+      { id: 102, restaurantId: "crispy", name: "Milkshake Fraise", category: "milkshakes", price: 400, desc: "Nos Milkshakes" },
+      { id: 103, restaurantId: "crispy", name: "Milkshake Fruits", category: "milkshakes", price: 450, desc: "Nos Milkshakes" },
+      { id: 104, restaurantId: "crispy", name: "Milkshake Nutella", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 105, restaurantId: "crispy", name: "Milkshake Snickers", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 106, restaurantId: "crispy", name: "Milkshake Kinder Maxy", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 107, restaurantId: "crispy", name: "Milkshake Kit Kat", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 108, restaurantId: "crispy", name: "Milkshake Mars", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 109, restaurantId: "crispy", name: "Milkshake Twix", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 110, restaurantId: "crispy", name: "Milkshake Lion", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 111, restaurantId: "crispy", name: "Milkshake Bounty", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 112, restaurantId: "crispy", name: "Milkshake Milka", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 113, restaurantId: "crispy", name: "Milkshake Oreo", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 114, restaurantId: "crispy", name: "Milkshake Lotus", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 115, restaurantId: "crispy", name: "Milkshake M&Ms", category: "milkshakes", price: 550, desc: "Nos Milkshakes" },
+      { id: 116, restaurantId: "crispy", name: "Milkshake Nutella Banane", category: "milkshakes", price: 600, desc: "Nos Milkshakes" },
+      { id: 117, restaurantId: "crispy", name: "Milkshake Boueno", category: "milkshakes", price: 650, desc: "Nos Milkshakes" },
+      { id: 118, restaurantId: "crispy", name: "Milkshake Ferrero", category: "milkshakes", price: 650, desc: "Nos Milkshakes" },
+      { id: 119, restaurantId: "crispy", name: "Milkshake Crispy By Fethi", category: "milkshakes", price: 700, desc: "Spécial Crispy By Fethi" },
+      { id: 120, restaurantId: "crispy", name: "Chocolat Dubai", category: "milkshakes", price: 800, desc: "Spécial Dubaï" },
+      { id: 121, restaurantId: "crispy", name: "Cake Dubai", category: "milkshakes", price: 500, desc: "Spécial Dubaï" },
+      { id: 122, restaurantId: "crispy", name: "Qashtota", category: "milkshakes", price: 500, desc: "Spécial Crispy By Fethi" },
+      { id: 123, restaurantId: "crispy", name: "Mini Crêpe", category: "crepes", price: 350, desc: "Nos Crêpes" },
+      { id: 124, restaurantId: "crispy", name: "Box Crêpe", category: "crepes", price: 800, desc: "Nos Crêpes" },
+      { id: 125, restaurantId: "crispy", name: "Crêpe Dubai", category: "crepes", price: 500, desc: "Nos Crêpes" },
+      { id: 126, restaurantId: "crispy", name: "Crêpe Chocolat", category: "crepes", price: 350, desc: "Nos Crêpes" },
+      { id: 127, restaurantId: "crispy", name: "Crêpe Kiwi", category: "crepes", price: 500, desc: "Nos Crêpes" },
+      { id: 128, restaurantId: "crispy", name: "Crêpe Fruits au Choix", category: "crepes", price: 450, desc: "Nos Crêpes" },
+      { id: 129, restaurantId: "crispy", name: "Crêpe Mélange de Fruits", category: "crepes", price: 500, desc: "Nos Crêpes" },
+      { id: 130, restaurantId: "crispy", name: "Crêpe Turque", category: "crepes", price: 550, desc: "Nos Crêpes" },
+      { id: 131, restaurantId: "crispy", name: "Crêpe Spécial", category: "crepes", price: 600, desc: "Nos Crêpes" },
+      { id: 132, restaurantId: "crispy", name: "Crêpe Spécial Chocolat", category: "crepes", price: 650, desc: "Nos Crêpes" },
+      { id: 133, restaurantId: "crispy", name: "Crêpe Crispy By Fethi", category: "crepes", price: 700, desc: "Nos Crêpes" },
+      { id: 134, restaurantId: "crispy", name: "Bubble Waffle Chocolat", category: "crepes", price: 400, desc: "Nos Bubble Waffles" },
+      { id: 135, restaurantId: "crispy", name: "Bubble Waffle Kiwi", category: "crepes", price: 500, desc: "Nos Bubble Waffles" },
+      { id: 136, restaurantId: "crispy", name: "Bubble Waffle Fruits au Choix", category: "crepes", price: 500, desc: "Nos Bubble Waffles" },
+      { id: 137, restaurantId: "crispy", name: "Bubble Waffle Mélange de Fruits", category: "crepes", price: 550, desc: "Nos Bubble Waffles" },
+      { id: 138, restaurantId: "crispy", name: "Bubble Waffle Turque", category: "crepes", price: 550, desc: "Nos Bubble Waffles" },
+      { id: 139, restaurantId: "crispy", name: "Bubble Waffle Spécial", category: "crepes", price: 650, desc: "Nos Bubble Waffles" },
+      { id: 140, restaurantId: "crispy", name: "Bubble Waffle Spécial Chocolat", category: "crepes", price: 650, desc: "Nos Bubble Waffles" },
+      { id: 141, restaurantId: "crispy", name: "Bubble Waffle Crispy By Fethi", category: "crepes", price: 700, desc: "Nos Bubble Waffles" },
+      { id: 142, restaurantId: "crispy", name: "Gaufre Chocolat", category: "crepes", price: 400, desc: "Nos Gaufres" },
+      { id: 143, restaurantId: "crispy", name: "Gaufre Kiwi", category: "crepes", price: 500, desc: "Nos Gaufres" },
+      { id: 144, restaurantId: "crispy", name: "Gaufre Fruits au Choix", category: "crepes", price: 500, desc: "Nos Gaufres" },
+      { id: 145, restaurantId: "crispy", name: "Gaufre Mélange de Fruits", category: "crepes", price: 550, desc: "Nos Gaufres" },
+      { id: 146, restaurantId: "crispy", name: "Gaufre Turque", category: "crepes", price: 550, desc: "Nos Gaufres" },
+      { id: 147, restaurantId: "crispy", name: "Gaufre Spécial", category: "crepes", price: 650, desc: "Nos Gaufres" },
+      { id: 148, restaurantId: "crispy", name: "Gaufre Spécial Chocolat", category: "crepes", price: 650, desc: "Nos Gaufres" },
+      { id: 149, restaurantId: "crispy", name: "Gaufre Crispy By Fethi", category: "crepes", price: 700, desc: "Nos Gaufres" },
+      { id: 150, restaurantId: "crispy", name: "Pancakes Chocolat", category: "crepes", price: 400, desc: "Nos Pancakes" },
+      { id: 151, restaurantId: "crispy", name: "Pancakes Kiwi", category: "crepes", price: 500, desc: "Nos Pancakes" },
+      { id: 152, restaurantId: "crispy", name: "Pancakes Fruits au Choix", category: "crepes", price: 500, desc: "Nos Pancakes" },
+      { id: 153, restaurantId: "crispy", name: "Pancakes Mélange de Fruits", category: "crepes", price: 550, desc: "Nos Pancakes" },
+      { id: 154, restaurantId: "crispy", name: "Pancakes Turque", category: "crepes", price: 550, desc: "Nos Pancakes" },
+      { id: 155, restaurantId: "crispy", name: "Pancakes Spécial", category: "crepes", price: 650, desc: "Nos Pancakes" },
+      { id: 156, restaurantId: "crispy", name: "Pancakes Spécial Chocolat", category: "crepes", price: 650, desc: "Nos Pancakes" },
+      { id: 157, restaurantId: "crispy", name: "Pancakes Crispy By Fethi", category: "crepes", price: 700, desc: "Nos Pancakes" },
+      { id: 158, restaurantId: "crispy", name: "Dessert Fraise", category: "desserts", price: 400, desc: "Nos Desserts" },
+      { id: 159, restaurantId: "crispy", name: "Dessert Nutella", category: "desserts", price: 400, desc: "Nos Desserts" },
+      { id: 160, restaurantId: "crispy", name: "Dessert Pistache", category: "desserts", price: 400, desc: "Nos Desserts" },
+      { id: 161, restaurantId: "crispy", name: "Dessert Lotus", category: "desserts", price: 400, desc: "Nos Desserts" },
+      { id: 162, restaurantId: "crispy", name: "Cheesecake", category: "desserts", price: 500, desc: "Nos Desserts" },
+      { id: 163, restaurantId: "crispy", name: "Saint-Sébastien", category: "desserts", price: 500, desc: "Nos Desserts" },
+      { id: 164, restaurantId: "crispy", name: "Crème Brûlée", category: "desserts", price: 300, desc: "Nos Desserts" },
+      { id: 165, restaurantId: "crispy", name: "Fondant au Chocolat", category: "desserts", price: 400, desc: "Nos Desserts" },
+      { id: 166, restaurantId: "crispy", name: "Tiramisu", category: "desserts", price: 250, desc: "Nos Desserts" },
+      { id: 167, restaurantId: "crispy", name: "Jus de Banane", category: "drinks", price: 300, desc: "Nos Boissons Fraîches" },
+      { id: 168, restaurantId: "crispy", name: "Jus de Orange", category: "drinks", price: 300, desc: "Nos Boissons Fraîches" },
+      { id: 169, restaurantId: "crispy", name: "Jus de Citron", category: "drinks", price: 300, desc: "Nos Boissons Fraîches" },
+      { id: 170, restaurantId: "crispy", name: "Jus de Fraise", category: "drinks", price: 300, desc: "Nos Boissons Fraîches" },
+      { id: 171, restaurantId: "crispy", name: "Jus d'Ananas", category: "drinks", price: 300, desc: "Nos Boissons Fraîches" },
+      { id: 172, restaurantId: "crispy", name: "Jus Pêche", category: "drinks", price: 300, desc: "Nos Boissons Fraîches" },
+      { id: 173, restaurantId: "crispy", name: "Jus Mojito", category: "drinks", price: 350, desc: "Nos Boissons Fraîches" },
+      { id: 174, restaurantId: "crispy", name: "Jus Cocktail", category: "drinks", price: 400, desc: "Nos Boissons Fraîches" },
+      { id: 175, restaurantId: "crispy", name: "Mojito Classique", category: "drinks", price: 400, desc: "Nos Mocktails" },
+      { id: 176, restaurantId: "crispy", name: "Mojito Pink", category: "drinks", price: 400, desc: "Nos Mocktails" },
+      { id: 177, restaurantId: "crispy", name: "Mojito de Chef", category: "drinks", price: 450, desc: "Nos Mocktails" },
+      { id: 178, restaurantId: "crispy", name: "Cocktail de Chef", category: "drinks", price: 500, desc: "Nos Mocktails" },
+      { id: 179, restaurantId: "crispy", name: "Café au Lait", category: "drinks", price: 150, desc: "Nos Boissons Chaudes" },
+      { id: 180, restaurantId: "crispy", name: "Café Expresso", category: "drinks", price: 100, desc: "Nos Boissons Chaudes" },
+      { id: 181, restaurantId: "crispy", name: "Chocolat Chaud", category: "drinks", price: 350, desc: "Nos Boissons Chaudes" },
+      { id: 182, restaurantId: "crispy", name: "Cappuccino", category: "drinks", price: 300, desc: "Nos Boissons Chaudes" },
+      { id: 201, restaurantId: "bennys", name: "برغر بينيز دبل تشيز", category: "burger", price: 650, desc: "لحم بقري مشوي، جبن شيدر مزدوج، صوص خاص" },
+      { id: 202, restaurantId: "bennys", name: "طاكوس ميكس XL", category: "burger", price: 750, desc: "دجاج متبل، لحم مفروم، بطاطا وصلصة جبن" },
+      { id: 203, restaurantId: "apollo", name: "بيتزا أبولو 4 أجبان", category: "pizza", price: 850, desc: "موزاريلا، غرويير، روكفور، بارميزان" },
+      { id: 204, restaurantId: "apollo", name: "بيتزا دجاج مدخن", category: "pizza", price: 800, desc: "صلصة بيضاء، دجاج مدخن، فطر طازج" },
+      { id: 205, restaurantId: "balcon", name: "طبق مشويات لو بالكون", category: "grill", price: 1400, desc: "تشكيلة لحوم مشوية على الفحم مع أرز وخضار" },
+      { id: 206, restaurantId: "balcon", name: "شاورما صحن ملكي", category: "grill", price: 700, desc: "شاورما متبلة مع بطاطا ومقبلات" }
+    ];
+
+    let menuItems = [];
+    try {
+      const savedMenu = JSON.parse(localStorage.getItem("fdz_menu_v2") || "null");
+      menuItems = Array.isArray(savedMenu) && savedMenu.length > 0 ? savedMenu : defaultMenuItems;
+    } catch (e) {
+      menuItems = defaultMenuItems;
+    }
+
+    let savedOrders = [];
+    try {
+      const parsedOrders = JSON.parse(localStorage.getItem("fdz_orders") || "[]");
+      savedOrders = Array.isArray(parsedOrders) ? parsedOrders : [];
+    } catch (e) {
+      savedOrders = [];
+    }
+
+    let state = {
+      botToken: localStorage.getItem("fdz_bot_token") || DEFAULT_TELEGRAM_BOT_TOKEN,
+      chatId: localStorage.getItem("fdz_chat_id") || DEFAULT_TELEGRAM_CHAT_ID,
+      baseDeliveryFee: parseFloat(localStorage.getItem("fdz_base_fee")) || 250,
+      discountPct: parseFloat(localStorage.getItem("fdz_discount_pct")) || 9,
+      selectedRestaurant: "all",
+      selectedCategory: "all",
+      searchQuery: "",
+      cart: [],
+      orders: savedOrders,
+      customerCoords: { lat: 36.3749, lng: 3.9020 }
+    };
+
+    let gpsMap = null;
+    let gpsMarker = null;
+    let trackingMap = null;
+    let toastTimer = null;
+
+    function showAddToast(itemName) {
+      const toast = document.getElementById("cart-toast");
+      if (!toast) return;
+      toast.firstElementChild.textContent = `✅ تمت إضافة "${itemName}" إلى السلة`;
+      toast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 1500);
+    }
+
+    function getFinalDeliveryFee() {
+      const fee = state.baseDeliveryFee * (1 - state.discountPct / 100);
+      return Math.round(fee * 10) / 10;
+    }
+
+    function updatePromoLabels() {
+      const finalFee = getFinalDeliveryFee();
+      document.getElementById("promo-discount-label").textContent = state.discountPct + "%";
+      document.getElementById("promo-fee-label").textContent = `(${finalFee} دج بدلاً من ${state.baseDeliveryFee} دج)`;
+      document.getElementById("summary-discount-tag").textContent = `خصم ${state.discountPct}%`;
+      document.getElementById("summary-old-fee").textContent = `${state.baseDeliveryFee} دج`;
+      document.getElementById("summary-delivery-fee").textContent = `${finalFee} دج`;
+    }
+
+    function renderRestaurants() {
+      const grid = document.getElementById("restaurants-grid");
+      grid.innerHTML = restaurants.map(r => `
+        <div onclick="selectRestaurant('${r.id}')" class="glass-card rounded-2xl p-3.5 cursor-pointer flex items-center gap-3.5 ${state.selectedRestaurant === r.id ? 'border-orange-500 ring-2 ring-orange-500/40' : ''}">
+          <div class="w-12 h-12 rounded-2xl bg-slate-900/90 flex items-center justify-center text-2xl shrink-0">
+            ${r.emoji}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-black text-sm sm:text-base text-white truncate">${r.name}</h3>
+              <span class="text-xs font-bold text-amber-400">⭐ ${r.rating}</span>
+            </div>
+            <p class="text-xs text-slate-300 truncate mt-0.5">${r.desc}</p>
+            <div class="flex items-center gap-2 mt-1.5 text-[11px]">
+              <span class="bg-orange-500/20 text-orange-300 px-2 py-0.5 rounded-md font-bold">${r.tag}</span>
+              <span class="text-slate-400">⏱️ ${r.time}</span>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function selectRestaurant(id) {
+      state.selectedRestaurant = id;
+      const rest = restaurants.find(r => r.id === id);
+      document.getElementById("selected-restaurant-title").textContent = rest ? `قائمة ${rest.name}` : "جميع الوجبات والتحليات";
+      renderRestaurants();
+      renderMenu();
+    }
+
+    function resetRestaurantFilter() {
+      state.selectedRestaurant = "all";
+      state.selectedCategory = "all";
+      state.searchQuery = "";
+      const searchInput = document.getElementById("menu-search-input");
+      if (searchInput) searchInput.value = "";
+      document.getElementById("selected-restaurant-title").textContent = "جميع الوجبات والتحليات";
+      filterCategory("all");
+      renderRestaurants();
+    }
+
+    function filterCategory(cat) {
+      state.selectedCategory = cat;
+      document.querySelectorAll(".cat-btn").forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.className = "cat-btn bg-orange-500 text-white font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap";
+        } else {
+          btn.className = "cat-btn glass-card text-slate-200 font-bold text-xs px-3.5 py-2 rounded-full whitespace-nowrap";
+        }
+      });
+      renderMenu();
+    }
+
+    function onSearchMenu(q) {
+      state.searchQuery = q.trim().toLowerCase();
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const grid = document.getElementById("menu-grid");
+      const filtered = menuItems.filter(item => {
+        const matchRest = state.selectedRestaurant === "all" || item.restaurantId === state.selectedRestaurant;
+        const matchCat = state.selectedCategory === "all" || item.category === state.selectedCategory;
+        const matchQuery = !state.searchQuery ||
+          item.name.toLowerCase().includes(state.searchQuery) ||
+          item.desc.toLowerCase().includes(state.searchQuery);
+        return matchRest && matchCat && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<p class="col-span-full text-center text-xs text-slate-400 py-6">لا توجد نتائج مطابقة لبحثك.</p>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => {
+        const rest = restaurants.find(r => r.id === item.restaurantId);
+        return `
+          <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-bold text-orange-400">${rest ? rest.name : ""}</span>
+                <span class="text-[10px] text-slate-400">• ${item.desc}</span>
+              </div>
+              <h4 class="font-extrabold text-white text-sm truncate mt-0.5">${item.name}</h4>
+              <span class="font-black text-emerald-400 text-xs">${item.price} دج</span>
+            </div>
+            <button type="button" data-add-id="${item.id}" class="add-to-cart-btn bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-black px-3.5 py-2 rounded-xl text-xs whitespace-nowrap transition shadow-sm">
+              + أضف
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function addToCart(itemId) {
+      const numId = Number(itemId);
+      const item = menuItems.find(m => Number(m.id) === numId);
+      if (!item) return;
+      const existing = state.cart.find(c => Number(c.id) === numId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({ ...item, qty: 1 });
+      }
+      updateCartUI();
+      showAddToast(item.name);
+    }
+
+    function changeQty(itemId, delta) {
+      const numId = Number(itemId);
+      const idx = state.cart.findIndex(c => Number(c.id) === numId);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) {
+        state.cart.splice(idx, 1);
+      }
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      const totalItems = state.cart.reduce((sum, item) => sum + item.qty, 0);
+      const badge = document.getElementById("cart-count-badge");
+      if (badge) badge.textContent = totalItems;
+
+      const container = document.getElementById("cart-items-container");
+      if (!container) return;
+
+      if (state.cart.length === 0) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-400 py-3">السلة فارغة حالياً.</p>`;
+      } else {
+        container.innerHTML = state.cart.map(item => `
+          <div class="glass-card rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h5 class="text-xs font-extrabold text-white truncate">${item.name}</h5>
+              <span class="text-xs text-emerald-400 font-bold">${item.price * item.qty} دج</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="changeQty(${item.id}, -1)" class="w-7 h-7 rounded-lg bg-white/10 font-black text-white">-</button>
+              <span class="text-xs font-black w-5 text-center">${item.qty}</span>
+              <button type="button" onclick="changeQty(${item.id}, 1)" class="w-7 h-7 rounded-lg bg-orange-500 font-black text-white">+</button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const deliveryFee = getFinalDeliveryFee();
+      const total = subtotal + deliveryFee;
+
+      document.getElementById("summary-subtotal").textContent = `${subtotal} دج`;
+      document.getElementById("summary-total").textContent = `${total} دج`;
+    }
+
+    function openCartModal() {
+      document.getElementById("cart-modal").classList.remove("hidden");
+      updateCartUI();
+      setTimeout(initCustomerMap, 120);
+    }
+
+    function closeCartModal() {
+      document.getElementById("cart-modal").classList.add("hidden");
+    }
+
+    function initCustomerMap() {
+      try {
+        if (typeof L === "undefined") return;
+        if (!gpsMap) {
+          gpsMap = L.map("gps-map").setView([state.customerCoords.lat, state.customerCoords.lng], 14);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap"
+          }).addTo(gpsMap);
+
+          gpsMarker = L.marker([state.customerCoords.lat, state.customerCoords.lng], { draggable: true }).addTo(gpsMap);
+          gpsMarker.on("dragend", function (e) {
+            const pos = e.target.getLatLng();
+            state.customerCoords = { lat: Number(pos.lat.toFixed(5)), lng: Number(pos.lng.toFixed(5)) };
+            document.getElementById("gps-coords-text").textContent = `الإحداثيات: (${state.customerCoords.lat}, ${state.customerCoords.lng})`;
+          });
+        } else {
+          gpsMap.invalidateSize();
+        }
+      } catch (err) {
+        console.warn("Map init error:", err);
+      }
+    }
+
+    function locateCustomerGPS() {
+      if (!navigator.geolocation) {
+        alert("متصفحك لا يدعم تحديد الموقع GPS.");
+        return;
+      }
+      document.getElementById("gps-coords-text").textContent = "⏳ جاري تحديد موقعك في البويرة...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.customerCoords = {
+            lat: Number(pos.coords.latitude.toFixed(5)),
+            lng: Number(pos.coords.longitude.toFixed(5))
+          };
+          document.getElementById("gps-coords-text").textContent = `✅ موقعك محدد: (${state.customerCoords.lat}, ${state.customerCoords.lng})`;
+          if (gpsMap && gpsMarker) {
+            gpsMap.setView([state.customerCoords.lat, state.customerCoords.lng], 16);
+            gpsMarker.setLatLng([state.customerCoords.lat, state.customerCoords.lng]);
+          }
+        },
+        () => {
+          document.getElementById("gps-coords-text").textContent = "⚠️ حرّك الدبوس على الخريطة لتحديد موقعك.";
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    async function resolveChatIdIfNeeded() {
+      if (state.chatId && state.chatId.trim() !== "") return state.chatId.trim();
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${state.botToken}/getUpdates`);
+        const data = await res.json();
+        if (data.ok && data.result && data.result.length > 0) {
+          const lastUpdate = data.result[data.result.length - 1];
+          const detectedId = lastUpdate.message?.chat?.id || lastUpdate.callback_query?.message?.chat?.id;
+          if (detectedId) {
+            state.chatId = String(detectedId);
+            localStorage.setItem("fdz_chat_id", state.chatId);
+            const input = document.getElementById("admin-chat-id");
+            if (input) input.value = state.chatId;
+            return state.chatId;
+          }
+        }
+      } catch (e) {
+        console.warn("Auto chat ID detection failed:", e);
+      }
+      return "";
+    }
+
+    async function sendToTelegram(text) {
+      const targetChatId = await resolveChatIdIfNeeded();
+      if (!targetChatId) {
+        return { ok: false, description: "افتح @FlashDZBouira_bot واضغط Start أولاً." };
+      }
+      const response = await fetch(`https://api.telegram.org/bot${state.botToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: targetChatId,
+          text: text,
+          parse_mode: "HTML"
+        })
+      });
+      return await response.json();
+    }
+
+    async function submitOrder() {
+      if (state.cart.length === 0) {
+        alert("أضف صنفاً واحداً على الأقل إلى السلة.");
+        return;
+      }
+      const name = document.getElementById("cust-name").value.trim();
+      const phone = document.getElementById("cust-phone").value.trim();
+      const neighborhood = document.getElementById("cust-neighborhood").value;
+      const address = document.getElementById("cust-address").value.trim();
+
+      if (!name || !phone) {
+        alert("يرجى إدخال الاسم ورقم الهاتف.");
+        return;
+      }
+
+      const btn = document.getElementById("confirm-order-btn");
+      btn.disabled = true;
+      btn.textContent = "⏳ جاري الإرسال...";
+
+      const subtotal = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const deliveryFee = getFinalDeliveryFee();
+      const total = subtotal + deliveryFee;
+      const orderId = "FDZ-" + Math.floor(1000 + Math.random() * 9000);
+      const mapsLink = `https://www.google.com/maps?q=${state.customerCoords.lat},${state.customerCoords.lng}`;
+
+      const itemsSummary = state.cart.map(i => {
+        const rest = restaurants.find(r => r.id === i.restaurantId);
+        return `• ${i.name} (${rest ? rest.name : ""}) × ${i.qty} = ${i.price * i.qty} دج`;
+      }).join("\n");
+
+      const newOrder = {
+        id: orderId,
+        customerName: name,
+        phone,
+        neighborhood,
+        address,
+        coords: { ...state.customerCoords },
+        items: [...state.cart],
+        subtotal,
+        deliveryFee,
+        total,
+        status: "قيد التحضير",
+        createdAt: new Date().toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit" })
+      };
+
+      state.orders.unshift(newOrder);
+      localStorage.setItem("fdz_orders", JSON.stringify(state.orders));
+
+      const telegramMessage =
+        `⚡ <b>طلب جديد — Flash DZ Uber Bouira</b>\n` +
+        `🆔 <b>رقم الطلب:</b> ${orderId}\n` +
+        `👤 <b>الزبون:</b> ${name}\n` +
+        `📞 <b>الهاتف:</b> ${phone}\n` +
+        `🏘️ <b>الحي:</b> ${neighborhood}\n` +
+        `🏠 <b>العنوان:</b> ${address || "غير محدد"}\n\n` +
+        `🍽️ <b>الطلبات:</b>\n${itemsSummary}\n\n` +
+        `💵 <b>المجموع الفرعي:</b> ${subtotal} دج\n` +
+        `🛵 <b>التوصيل (خصم ${state.discountPct}%):</b> ${deliveryFee} دج\n` +
+        `💰 <b>الإجمالي للدفع:</b> <b>${total} دج</b>\n\n` +
+        `📍 <b>موقع GPS:</b>\n${mapsLink}`;
+
+      try {
+        await sendToTelegram(telegramMessage);
+      } catch (e) {
+        console.warn("Telegram error:", e);
+      }
+
+      state.cart = [];
+      updateCartUI();
+      updateAdminBadges();
+      renderAdminOrders();
+      closeCartModal();
+
+      btn.disabled = false;
+      btn.textContent = "✅ تأكيد الطلب وإرساله فوراً";
+
+      switchView("tracking");
+      renderTrackingView(newOrder);
+    }
+
+    function switchView(viewName) {
+      ["storefront", "tracking", "admin"].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle("hidden", v !== viewName);
+        const navBtn = document.getElementById(`bnav-${v}`);
+        if (v === viewName) {
+          navBtn.classList.remove("text-slate-400", "font-bold");
+          navBtn.classList.add("text-orange-400", "font-black");
+        } else {
+          navBtn.classList.remove("text-orange-400", "font-black");
+          navBtn.classList.add("text-slate-400", "font-bold");
+        }
+      });
+
+      if (viewName === "tracking" && state.orders.length > 0) {
+        renderTrackingView(state.orders[0]);
+      }
+      if (viewName === "admin") {
+        renderAdminOrders();
+        renderAdminMenuTable();
+      }
+    }
+
+    function renderTrackingView(order) {
+      if (!order) return;
+      document.getElementById("tracking-order-id").textContent = order.id;
+      document.getElementById("tracking-status-badge").textContent = order.status;
+
+      let progress = 35;
+      if (order.status === "في الطريق إليك") progress = 75;
+      if (order.status === "تم التسليم") progress = 100;
+      document.getElementById("tracking-progress-bar").style.width = progress + "%";
+
+      document.getElementById("tracking-details").innerHTML = `
+        <p><b>الزبون:</b> ${order.customerName} (${order.phone})</p>
+        <p><b>الوجهة:</b> ${order.neighborhood} ${order.address ? "- " + order.address : ""}</p>
+        <p><b>الإجمالي:</b> <span class="text-emerald-400 font-black">${order.total} دج</span></p>
+      `;
+
+      setTimeout(() => {
+        try {
+          if (typeof L === "undefined") return;
+          if (!trackingMap) {
+            trackingMap = L.map("tracking-map").setView([order.coords.lat, order.coords.lng], 15);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(trackingMap);
+          } else {
+            trackingMap.setView([order.coords.lat, order.coords.lng], 15);
+            trackingMap.invalidateSize();
+          }
+          L.marker([order.coords.lat, order.coords.lng]).addTo(trackingMap)
+            .bindPopup(`📍 موقع ${order.customerName}`).openPopup();
+        } catch (e) {
+          console.warn("Tracking map error:", e);
+        }
+      }, 120);
+    }
+
+    function updateAdminBadges() {
+      const activeCount = state.orders.filter(o => o.status !== "تم التسليم").length;
+      const badge = document.getElementById("admin-orders-badge");
+      if (activeCount > 0) {
+        badge.textContent = activeCount;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    function switchAdminTab(tab) {
+      ["orders", "telegram", "menu"].forEach(t => {
+        document.getElementById(`admin-tab-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tab) {
+          btn.className = "bg-orange-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl";
+        } else {
+          btn.className = "glass-card text-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl";
+        }
+      });
+    }
+
+    function renderAdminOrders() {
+      const list = document.getElementById("admin-orders-list");
+      if (state.orders.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">لا توجد طلبيات مسجلة بعد.</p>`;
+        return;
+      }
+
+      list.innerHTML = state.orders.map(o => `
+        <div class="glass-card rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-orange-400 text-xs sm:text-sm">${o.id} • ${o.customerName}</span>
+            <span class="text-xs text-slate-400">${o.createdAt}</span>
+          </div>
+          <p class="text-xs text-slate-200">📞 ${o.phone} | 📍 ${o.neighborhood}</p>
+          <p class="text-xs text-emerald-400 font-black">الإجمالي: ${o.total} دج</p>
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <button type="button" onclick="updateOrderStatus('${o.id}', 'قيد التحضير')" class="text-[11px] px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold">تحضير</button>
+            <button type="button" onclick="updateOrderStatus('${o.id}', 'في الطريق إليك')" class="text-[11px] px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold">في الطريق</button>
+            <button type="button" onclick="updateOrderStatus('${o.id}', 'تم التسليم')" class="text-[11px] px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">تم التسليم</button>
+            <a href="https://www.google.com/maps?q=${o.coords.lat},${o.coords.lng}" target="_blank" class="text-[11px] px-2 py-1 rounded-lg bg-white/10 text-white font-bold">🗺️ GPS</a>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateOrderStatus(orderId, newStatus) {
+      const order = state.orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = newStatus;
+      localStorage.setItem("fdz_orders", JSON.stringify(state.orders));
+      renderAdminOrders();
+      updateAdminBadges();
+    }
+
+    function simulateIncomingOrder() {
+      const demoOrder = {
+        id: "FDZ-" + Math.floor(1000 + Math.random() * 9000),
+        customerName: "أمين بن علي (تجريبي)",
+        phone: "0550123456",
+        neighborhood: "حي 1100 مسكن - البويرة",
+        address: "عمارة 14",
+        coords: { lat: 36.3765, lng: 3.9045 },
+        items: [{ name: "Crêpe Crispy By Fethi", qty: 1, price: 700 }],
+        subtotal: 700,
+        deliveryFee: getFinalDeliveryFee(),
+        total: 700 + getFinalDeliveryFee(),
+        status: "قيد التحضير",
+        createdAt: new Date().toLocaleTimeString("ar-DZ", { hour: "2-digit", minute: "2-digit" })
+      };
+      state.orders.unshift(demoOrder);
+      localStorage.setItem("fdz_orders", JSON.stringify(state.orders));
+      renderAdminOrders();
+      updateAdminBadges();
+    }
+
+    async function autoDetectTelegramChatId() {
+      const msgEl = document.getElementById("telegram-status-msg");
+      msgEl.classList.remove("hidden");
+      msgEl.className = "text-xs font-bold text-sky-400";
+      msgEl.textContent = "⏳ جاري البحث عن Chat ID...";
+
+      state.botToken = document.getElementById("admin-bot-token").value.trim() || DEFAULT_TELEGRAM_BOT_TOKEN;
+      state.chatId = "";
+      const detected = await resolveChatIdIfNeeded();
+
+      if (detected) {
+        msgEl.className = "text-xs font-bold text-emerald-400";
+        msgEl.textContent = `✅ تم اكتشاف Chat ID: ${detected}`;
+      } else {
+        msgEl.className = "text-xs font-bold text-rose-400";
+        msgEl.textContent = "❌ افتح t.me/FlashDZBouira_bot واضغط Start ثم أعد المحاولة.";
+      }
+    }
+
+    function saveDeliverySettings() {
+      state.botToken = document.getElementById("admin-bot-token").value.trim() || DEFAULT_TELEGRAM_BOT_TOKEN;
+      state.chatId = document.getElementById("admin-chat-id").value.trim();
+      state.baseDeliveryFee = parseFloat(document.getElementById("admin-base-fee").value) || 250;
+      state.discountPct = parseFloat(document.getElementById("admin-discount-pct").value) || 0;
+
+      localStorage.setItem("fdz_bot_token", state.botToken);
+      localStorage.setItem("fdz_chat_id", state.chatId);
+      localStorage.setItem("fdz_base_fee", state.baseDeliveryFee);
+      localStorage.setItem("fdz_discount_pct", state.discountPct);
+
+      updatePromoLabels();
+      updateCartUI();
+
+      const msgEl = document.getElementById("telegram-status-msg");
+      msgEl.classList.remove("hidden");
+      msgEl.className = "text-xs font-bold text-emerald-400";
+      msgEl.textContent = "✅ تم حفظ الإعدادات!";
+    }
+
+    async function sendTestTelegramMessage() {
+      saveDeliverySettings();
+      const msgEl = document.getElementById("telegram-status-msg");
+      msgEl.classList.remove("hidden");
+      msgEl.className = "text-xs font-bold text-sky-400";
+      msgEl.textContent = "⏳ جاري الإرسال...";
+
+      try {
+        const res = await sendToTelegram("✅ <b>تم الربط بنجاح!</b>\nمنصة <b>Flash DZ Uber Bouira</b> جاهزة لاستقبال طلبيات البويرة.");
+        if (res.ok) {
+          msgEl.className = "text-xs font-bold text-emerald-400";
+          msgEl.textContent = "✅ وصلت رسالة الاختبار إلى تيليغرام!";
+        } else {
+          msgEl.className = "text-xs font-bold text-rose-400";
+          msgEl.textContent = `❌ خطأ: ${res.description || "اضغط Start في البوت"}`;
+        }
+      } catch (e) {
+        msgEl.className = "text-xs font-bold text-rose-400";
+        msgEl.textContent = "❌ تعذر الاتصال بتيليغرام.";
+      }
+    }
+
+    function renderAdminMenuTable() {
+      const container = document.getElementById("admin-menu-list");
+      container.innerHTML = menuItems.map(item => `
+        <div class="glass-card rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-white truncate">${item.name}</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input type="number" value="${item.price}" onchange="updateDishPrice(${item.id}, this.value)" class="w-20 bg-slate-900 border border-white/15 rounded-lg px-2 py-1 text-xs text-emerald-400 font-bold text-center" />
+            <span class="text-xs text-slate-400">دج</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateDishPrice(id, newPrice) {
+      const dish = menuItems.find(m => m.id === id);
+      if (!dish) return;
+      dish.price = parseFloat(newPrice) || dish.price;
+      localStorage.setItem("fdz_menu_v2", JSON.stringify(menuItems));
+      renderMenu();
+    }
+
+    function downloadStandaloneIndexHtml() {
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "index.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.addEventListener("click", function (event) {
+      const btn = event.target.closest(".add-to-cart-btn");
+      if (btn && btn.dataset.addId) {
+        event.preventDefault();
+        event.stopPropagation();
+        addToCart(btn.dataset.addId);
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("admin-bot-token").value = state.botToken;
+      document.getElementById("admin-chat-id").value = state.chatId;
+      document.getElementById("admin-base-fee").value = state.baseDeliveryFee;
+      document.getElementById("admin-discount-pct").value = state.discountPct;
+
+      updatePromoLabels();
+      renderRestaurants();
+      renderMenu();
+      updateCartUI();
+      updateAdminBadges();
+    });
+  </script>
+</body>
+</html>
